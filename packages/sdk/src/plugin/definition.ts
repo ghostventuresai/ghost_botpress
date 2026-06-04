@@ -1,3 +1,4 @@
+import { deriveRecurringEventsFromEventDefs } from '../bot/common/recurring-events'
 import {
   StateDefinition as BotStateDefinition,
   EventDefinition as BotEventDefinition,
@@ -337,6 +338,13 @@ export class PluginDefinition<
 
   public get metadata() {
     return { sdkVersion: SDK_VERSION } as const
+  }
+
+  public get resolvedRecurringEvents(): this['props']['recurringEvents'] {
+    return {
+      ...deriveRecurringEventsFromEventDefs(this.events),
+      ...this.recurringEvents,
+    }
   }
 
   /**

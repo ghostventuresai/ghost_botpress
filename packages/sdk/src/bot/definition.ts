@@ -9,6 +9,7 @@ import * as utils from '../utils'
 import { ValueOf, Writable, Merge, StringKeys } from '../utils/type-utils'
 import { SDK_VERSION } from '../version'
 import { z } from '../zui'
+import { deriveRecurringEventsFromEventDefs } from './common/recurring-events'
 
 type BaseConfig = z.ZuiObjectSchema
 type BaseStates = Record<string, z.ZuiObjectOrRefSchema>
@@ -38,6 +39,10 @@ export type RecurringEventDefinition<TEvents extends BaseEvents = BaseEvents> = 
 }[keyof TEvents]
 
 export type EventDefinition<TEvent extends BaseEvents[string] = BaseEvents[string]> = SchemaDefinition<TEvent> & {
+  recurring?: {
+    schedule: { cron: string }
+    payload: z.input<TEvent>
+  }
   attributes?: Record<string, string>
 }
 
@@ -253,7 +258,11 @@ export class BotDefinition<
       message: props.message,
       states: props.states,
       events: props.events,
-      recurringEvents: props.recurringEvents,
+      recurringEvents: (() => {
+        const derived = deriveRecurringEventsFromEventDefs(props.events)
+        const merged = { ...derived, ...props.recurringEvents }
+        return Object.keys(merged).length ? merged : undefined
+      })(),
       actions: props.actions,
       tables: props.tables,
       workflows: props.workflows,
@@ -405,10 +414,10 @@ export class BotDefinition<
       pluginPkg.definition.conversation
     )
     self.withPlugins.message = this._mergeMessage(self.withPlugins.message, pluginPkg.definition.message)
-    self.withPlugins.recurringEvents = this._mergeRecurringEvents(
-      self.withPlugins.recurringEvents,
-      pluginPkg.definition.recurringEvents
-    )
+    self.withPlugins.recurringEvents = this._mergeRecurringEvents(self.withPlugins.recurringEvents, {
+      ...deriveRecurringEventsFromEventDefs(pluginPkg.definition.events),
+      ...pluginPkg.definition.recurringEvents,
+    })
     self.withPlugins.tables = this._mergeTables(self.withPlugins.tables, pluginPkg.definition.tables)
     self.withPlugins.workflows = this._mergeWorkflows(self.withPlugins.workflows, pluginPkg.definition.workflows)
 
